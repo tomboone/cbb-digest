@@ -1,5 +1,8 @@
 name: ci
 
+# The checks run on pull requests only: main takes changes through a PR with a green `ci`, so
+# running them again after the merge repeats it. A push to main runs `ci`, which passes on the
+# skipped jobs, then `publish`.
 on:
   pull_request:
   push:
@@ -18,10 +21,12 @@ jobs:
   # Scope and options live in pyproject.toml; .github/ci/setup.sh makes the directory alembic.ini's SQLite
   # URL points into.
   python:
+    if: github.event_name == 'pull_request'
     uses: neuroticsasquat-ch/workflows/.github/workflows/python.yml@v1
 
   # Builds the image without pushing, checks it doesn't run as root, runs .github/ci/smoke.sh.
   image:
+    if: github.event_name == 'pull_request'
     uses: neuroticsasquat-ch/workflows/.github/workflows/image-check.yml@v1
 
   ci: # the one required check; the name is the contract
@@ -33,7 +38,7 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
 
-  # main → latest and sha-<7>, only after ci passed on that commit. Watchtower deploys latest.
+  # main → latest and sha-<7>, only after `ci` passed (the checks ran on the PR). Watchtower deploys latest.
   publish:
     if: ${{ !cancelled() && github.event_name == 'push' && needs.ci.result == 'success' }}
     needs: ci
